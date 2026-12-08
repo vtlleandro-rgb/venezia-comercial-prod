@@ -20,7 +20,8 @@ const formatCurrencyDecimal = (value: number) =>
 const statusColors: Record<UnidadeStatus, string> = {
   disponivel: "bg-emerald-100 text-emerald-800 border-emerald-200",
   reservado: "bg-amber-100 text-amber-800 border-amber-200",
-  vendido: "bg-red-100 text-red-800 border-red-200",
+  // A linha da unidade vendida é vermelho-claro; o selo fica um tom acima para aparecer.
+  vendido: "bg-red-200 text-red-800 border-red-300",
 };
 
 const statusLabels: Record<UnidadeStatus, string> = {
@@ -394,9 +395,11 @@ export default function TabelaSection() {
                 return (
                   <tr
                     key={unidade.id}
-                    className={`border-b border-gray-100 hover:bg-gray-50 transition-colors ${
-                      idx % 2 === 0 ? "bg-white" : "bg-gray-50/50"
-                    } ${unidade.status === "vendido" ? "opacity-60" : ""}`}
+                    className={`border-b transition-colors ${
+                      unidade.status === "vendido"
+                        ? "border-red-200 bg-red-100 hover:bg-red-200/70"
+                        : `border-gray-100 hover:bg-gray-50 ${idx % 2 === 0 ? "bg-white" : "bg-gray-50/50"}`
+                    }`}
                   >
                     <td className="px-3 py-3 font-medium text-[#1a1a2e] whitespace-nowrap">
                       {unidade.numero}
