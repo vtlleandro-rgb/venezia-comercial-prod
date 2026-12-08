@@ -98,6 +98,31 @@ export async function setupVite(app: Express, server: Server) {
   });
 }
 
+/**
+ * Embute no HTML os status reais das unidades (disponível, reservado,
+ * vendido). Assim a página já abre com o estado certo, em vez de mostrar
+ * primeiro a tabela padrão e só depois corrigir.
+ */
+let statusCache: { at: number; json: string } | null = null;
+
+async function injectStatusInicial(html: string): Promise<string> {
+  try {
+    if (!statusCache || Date.now() - statusCache.at > 2000) {
+      const { listUnidadesStatus } = await import("../db");
+      const lista = await listUnidadesStatus();
+      const enxuta = lista.map((item) => ({ unidadeId: item.unidadeId, status: item.status }));
+      // "<" escapado para o conteúdo nunca fechar a tag <script>.
+      statusCache = { at: Date.now(), json: JSON.stringify(enxuta).replace(/</g, "\\u003c") };
+    }
+    const tag = `<script>window.__VENEZIA_STATUS__=${statusCache.json};</script>`;
+    return html.includes("</head>") ? html.replace("</head>", `${tag}</head>`) : html;
+  } catch (err) {
+    // Sem banco, a página segue como antes: carrega os status pela API.
+    console.warn("[Status inicial] não foi possível embutir os status:", err);
+    return html;
+  }
+}
+
 export function serveStatic(app: Express) {
   const distPath =
     process.env.NODE_ENV === "development"
@@ -123,13 +148,19 @@ export function serveStatic(app: Express) {
     return;
   }
 
-  app.use(express.static(distPath));
+  // index: false → a página inicial também passa pelo trecho abaixo, que
+  // embute os status reais das unidades no HTML.
+  app.use(express.static(distPath, { index: false }));
 
   // fall through to index.html if the file doesn't exist
   // Inject OG tags for proposal pages in production
   app.use("*", async (req, res) => {
     let html = await fs.promises.readFile(indexPath, "utf-8");
     html = await injectPropostaOGTags(req.originalUrl, html);
-    res.status(200).set({ "Content-Type": "text/html" }).end(html);
+    html = await injectStatusInicial(html);
+    res
+      .status(200)
+      .set({ "Content-Type": "text/html", "Cache-Control": "no-cache" })
+      .end(html);
   });
 }

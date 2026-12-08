@@ -5,6 +5,48 @@ import { trpc } from "@/lib/trpc";
 
 const EVENT_NAME = "venezia-status-update";
 
+const CACHE_KEY = "venezia-status-cache";
+const STATUS_VALIDOS: UnidadeStatus[] = ["disponivel", "reservado", "vendido"];
+
+type StatusItem = { unidadeId: string; status: string };
+
+declare global {
+  interface Window {
+    /** Status reais embutidos pelo servidor no HTML da página. */
+    __VENEZIA_STATUS__?: StatusItem[];
+  }
+}
+
+function paraMapa(lista: unknown): Record<string, UnidadeStatus> {
+  if (!Array.isArray(lista)) return {};
+  const mapa: Record<string, UnidadeStatus> = {};
+  for (const item of lista as StatusItem[]) {
+    if (item && typeof item.unidadeId === "string" && STATUS_VALIDOS.includes(item.status as UnidadeStatus)) {
+      mapa[item.unidadeId] = item.status as UnidadeStatus;
+    }
+  }
+  return mapa;
+}
+
+/**
+ * Estado com que a página abre: os status que o servidor embutiu no HTML;
+ * se não houver, os últimos vistos neste navegador; por fim, a tabela padrão.
+ * Evita mostrar "12 disponíveis" por um instante antes dos status reais.
+ */
+function statusInicial(): Record<string, UnidadeStatus> {
+  const padrao = Object.fromEntries(UNIDADES.map((u) => [u.id, u.status])) as Record<string, UnidadeStatus>;
+  if (typeof window === "undefined") return padrao;
+  if (Array.isArray(window.__VENEZIA_STATUS__)) {
+    return { ...padrao, ...paraMapa(window.__VENEZIA_STATUS__) };
+  }
+  try {
+    const salvo = JSON.parse(window.localStorage.getItem(CACHE_KEY) || "null");
+    return { ...padrao, ...paraMapa(salvo) };
+  } catch {
+    return padrao;
+  }
+}
+
 const STATUS_LABEL: Record<UnidadeStatus, string> = {
   disponivel: "Disponível",
   reservado: "Reservado",
@@ -20,9 +62,7 @@ const STATUS_LABEL: Record<UnidadeStatus, string> = {
  * aviso aparece, para ninguém achar que salvou quando não salvou.
  */
 export function useUnidadesStatus() {
-  const [unidadesStatus, setUnidadesStatus] = useState<Record<string, UnidadeStatus>>(() =>
-    Object.fromEntries(UNIDADES.map((u) => [u.id, u.status]))
-  );
+  const [unidadesStatus, setUnidadesStatus] = useState<Record<string, UnidadeStatus>>(statusInicial);
   const utils = trpc.useUtils();
   const statusQuery = trpc.comercial.statusPublic.useQuery(undefined, { retry: 1 });
   const avisouErroLeitura = useRef(false);
@@ -45,6 +85,14 @@ export function useUnidadesStatus() {
       ...prev,
       ...Object.fromEntries(status.map((item) => [item.unidadeId, item.status as UnidadeStatus])),
     }));
+    try {
+      window.localStorage.setItem(
+        CACHE_KEY,
+        JSON.stringify(status.map((item) => ({ unidadeId: item.unidadeId, status: item.status })))
+      );
+    } catch {
+      /* navegador sem armazenamento: segue sem o atalho */
+    }
   }, [statusQuery.data]);
 
   // Se não der para ler os status salvos, avisa (uma vez) em vez de
