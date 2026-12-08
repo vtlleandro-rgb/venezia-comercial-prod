@@ -160,6 +160,15 @@ async function startServer() {
   const { ensureConfiguracoesTable } = await import("../db");
   await ensureConfiguracoesTable();
 
+  // Garante as tabelas do estado comercial (status, vendas, histórico...).
+  // Sem elas, as alterações de status não ficam salvas.
+  try {
+    const { ensureComercialTables } = await import("../ensureComercialTables");
+    await ensureComercialTables();
+  } catch (err) {
+    console.error("[Database] ensureComercialTables falhou:", err);
+  }
+
   const preferredPort = parseInt(process.env.PORT || "3000");
   const port = await findAvailablePort(preferredPort);
 

@@ -118,8 +118,8 @@ export default function TabelaSection() {
       usuario: "Administrador",
     });
 
+    // O aviso de sucesso (ou de falha) aparece quando o servidor responde.
     updateStatus(id, newStatus);
-    toast.success(`Unidade ${unidade?.numero} alterada para ${statusLabels[newStatus]}`);
   }, [addLog, unidadesStatus, updateStatus, UNIDADES_DATA]);
 
   // Estado para menu de contexto ao clicar em reservado

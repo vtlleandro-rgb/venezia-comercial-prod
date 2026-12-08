@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from "react";
+import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 
 export interface LogEntry {
@@ -97,7 +98,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const snapshotQuery = trpc.comercial.snapshot.useQuery(undefined, { enabled: isAuthenticated, retry: false });
   const addLogMutation = trpc.comercial.addLog.useMutation();
-  const salvarVendaMutation = trpc.comercial.salvarVenda.useMutation();
+  const salvarVendaMutation = trpc.comercial.salvarVenda.useMutation({
+    onError: () => {
+      toast.error("Os dados da venda NÃO foram salvos. Atualize a página, entre com a senha e registre de novo.", {
+        duration: 12000,
+      });
+    },
+  });
   const addCancelamentoMutation = trpc.comercial.addCancelamento.useMutation();
   const addPropostaComercialMutation = trpc.comercial.addPropostaComercial.useMutation();
   const logoutMutation = trpc.auth.logout.useMutation({
